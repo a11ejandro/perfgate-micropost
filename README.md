@@ -20,7 +20,9 @@ microposts, and 2 500 comments before each observation.
 
 The `main` branch is intentionally correct: no N+1 queries, counter cache in use,
 associations eager-loaded. Eight `regression/*` branches each introduce a single
-isolated performance regression that Perfgate is expected to detect.
+isolated performance regression that Perfgate is expected to detect. Two
+`control/*` branches exercise the equally important case where Perfgate should
+not report FAIL evidence.
 
 ---
 
@@ -133,6 +135,21 @@ DB_HOST=127.0.0.1 PGGSSENCMODE=disable \
 See [docs/regressions.md](docs/regressions.md) for code-level detail on each regression.
 These are experimental conditions, not established detection rates. Repeated
 calibration and held-out trials are required before reporting sensitivity.
+
+### Negative controls
+
+| Branch | Change | Expected result |
+|---|---|---|
+| `control/identical-code` | Empty commit; application and workload source are byte-identical to `main` | No evidence-level FAIL |
+| `control/performance-neutral-refactor` | Splits the index relation construction across two statements without changing SQL or response content | No evidence-level FAIL |
+
+The identical-code condition has measured calibration results. The neutral
+refactor branch is implemented but has not yet been measured; no outcome is
+claimed for it.
+
+See [docs/reproducibility.md](docs/reproducibility.md) for the exact comparison
+procedure and [docs/results.md](docs/results.md) for the measurements that are
+actually available.
 
 ---
 
