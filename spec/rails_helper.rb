@@ -22,4 +22,11 @@ RSpec.configure do |config|
   config.filter_rails_from_backtrace!
 
   config.include FactoryBot::Syntax::Methods
+
+  # `rails db:prepare` may load the deterministic demonstration seed into a
+  # newly created test database. Start every suite from an empty database so
+  # factory sequences cannot collide with those seeded rows.
+  config.before(:suite) do
+    DatabaseCleaner.clean_with(:truncation)
+  end
 end

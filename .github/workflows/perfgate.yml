@@ -49,6 +49,9 @@ jobs:
       - name: Prepare database
         run: bundle exec rails db:prepare
 
+      - name: Run functional tests
+        run: bundle exec rspec
+
       - name: Download latest main Perfgate artifact
         if: github.event_name == 'pull_request'
         env:
