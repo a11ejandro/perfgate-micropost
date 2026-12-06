@@ -4,6 +4,9 @@ Each branch introduces exactly one isolated performance regression from `main`.
 Every branch is **functionally correct** — tests pass, the UI renders correctly,
 and the endpoint returns the expected data.
 
+The branches below are independent fixed injections. Compare each one directly
+with `main`; do not stack regressions in one candidate.
+
 ---
 
 ## regression/microposts-index-n-plus-one
@@ -181,3 +184,28 @@ objects that don't appear on main.
 with many comments returns them all in one response.
 
 **Primary evaluation signal:** `microposts.show` — allocations increase proportional to comment count; duration remains a secondary noisy signal.
+
+---
+
+# Negative-control branches
+
+## control/identical-code
+
+This branch contains an empty commit and no source change. It is the repository
+form of an A/A comparison and tests false-positive resistance under repeated
+measurement. The completed calibration used the same exact reference revision
+for both arms, which is the stronger byte-identical form of this control.
+
+**Expected Perfgate signal:** no evidence-level FAIL. Environmental compatibility
+reservations may still produce an advisory policy WARN.
+
+## control/performance-neutral-refactor
+
+**File changed:** `app/controllers/microposts_controller.rb`
+
+**Change:** Builds the healthy index relation in a named local variable before
+applying pagination. The generated SQL, eager loading, page size, ordering, and
+response content are unchanged.
+
+**Expected Perfgate signal:** no evidence-level FAIL. This branch is available
+for measurement, but no completed result is claimed yet.
