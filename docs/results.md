@@ -31,7 +31,7 @@ proportion was 0/30, with a two-sided 95% Wilson upper bound of approximately
 11.4%.
 
 The `control/performance-neutral-refactor` branch was added after this frozen
-calibration and is not represented in these results.
+calibration and is not represented in the repeated results above.
 
 ## Fixed injections
 
@@ -62,3 +62,23 @@ historical-baseline design. It does not establish causal attribution,
 application-level interval coverage, same-worker or paired behavior,
 cross-application generality, operational benefit, or fitness for direct merge
 blocking. The completed evidence supports continued advisory evaluation.
+
+## Local implementation verification
+
+On 2026-12-05, one local comparison per representative condition was run with
+Ruby 3.3.4, the pinned Perfgate revision, and the project's PostgreSQL 17 Docker
+service. All arms used eight observations per workload. These checks verify the
+implementation; they are not added to the frozen calibration and do not support
+rate estimates.
+
+| Candidate | Intended metric | Baseline | Candidate | Evidence | Policy |
+|---|---|---:|---:|---|---|
+| `regression/microposts-index-n-plus-one` | `microposts.index` SQL count | 3 | 11 | FAIL | WARN (advisory) |
+| `regression/digest-job-allocation-growth` | digest allocations | 2,142 | 3,092 (+44.4%) | FAIL | WARN (advisory) |
+| `control/identical-code` | all 20 workload-metric decisions | all PASS | all PASS | WARN (compatibility reservation) | WARN |
+| `control/performance-neutral-refactor` | all 20 workload-metric decisions | all PASS | all PASS | WARN (compatibility reservation) | WARN |
+
+For the allocation regression, digest SQL count remained 2 in both arms. For
+both controls, every metric decision was PASS; the overall WARN came only from
+missing informational `cpu_model` and `memory_bytes` fingerprint values. The
+reference run ID was `df859849-5d53-49c2-90ae-21153c1b415a`.
