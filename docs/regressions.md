@@ -207,5 +207,6 @@ reservations may still produce an advisory policy WARN.
 applying pagination. The generated SQL, eager loading, page size, ordering, and
 response content are unchanged.
 
-**Expected Perfgate signal:** no evidence-level FAIL. This branch is available
-for measurement, but no completed result is claimed yet.
+**Expected Perfgate signal:** no evidence-level FAIL. One local verification
+comparison produced PASS for every workload-metric decision; it is not a
+repeated calibration result.

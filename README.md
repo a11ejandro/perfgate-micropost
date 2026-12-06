@@ -143,9 +143,9 @@ calibration and held-out trials are required before reporting sensitivity.
 | `control/identical-code` | Empty commit; application and workload source are byte-identical to `main` | No evidence-level FAIL |
 | `control/performance-neutral-refactor` | Splits the index relation construction across two statements without changing SQL or response content | No evidence-level FAIL |
 
-The identical-code condition has measured calibration results. The neutral
-refactor branch is implemented but has not yet been measured; no outcome is
-claimed for it.
+The identical-code condition has repeated calibration results. Both controls
+also have a single local verification comparison; those exploratory checks are
+reported separately from the frozen calibration.
 
 See [docs/reproducibility.md](docs/reproducibility.md) for the exact comparison
 procedure and [docs/results.md](docs/results.md) for the measurements that are
