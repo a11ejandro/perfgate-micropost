@@ -2,10 +2,8 @@ class MicropostsController < ApplicationController
   PER_PAGE = 20
 
   def index
-    @microposts = Micropost.includes(:user)
-                           .newest_first
-                           .page(params[:page])
-                           .per(PER_PAGE)
+    index_scope = Micropost.includes(:user).newest_first
+    @microposts = index_scope.page(params[:page]).per(PER_PAGE)
   end
 
   def show
