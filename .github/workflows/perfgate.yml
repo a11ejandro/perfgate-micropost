@@ -1,9 +1,10 @@
 name: Perfgate
 
-on:
+"on":
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,12 +17,13 @@ env:
   DB_USERNAME: baseline
   DB_PASSWORD: baseline
   PGGSSENCMODE: disable
-  PERFGATE_RUNNER_IMAGE: ubuntu-latest-postgres-17
-  PERFGATE_REFERENCE: .perfgate/reference/missing
+  PERFGATE_RUNNER_IMAGE: ubuntu-24.04-postgres-17
 
 jobs:
   perfgate:
-    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # The pinned Ruby 3.3.4 build is unavailable on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -50,9 +52,11 @@ jobs:
         run: bundle exec rails db:prepare
 
       - name: Run functional tests
+        id: rspec
         run: bundle exec rspec
 
       - name: Download latest main Perfgate artifact
+        id: reference
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,49 +74,51 @@ jobs:
               --jq '.[0].databaseId'
           )"
 
-          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
-            gh run download "$run_id" \
-              --repo "$GITHUB_REPOSITORY" \
-              --name perfgate-main \
-              --dir .perfgate/reference
-
-            reference_run=""
-            if [ -d .perfgate/reference/runs ]; then
-              reference_run="$(
-                find .perfgate/reference/runs \
-                  -mindepth 1 \
-                  -maxdepth 1 \
-                  -type d \
-                  -print \
-                  -quit
-              )"
-            fi
-
-            if [ -n "$reference_run" ]; then
-              echo "PERFGATE_REFERENCE=$reference_run" >> "$GITHUB_ENV"
-            else
-              echo "The downloaded artifact contained no Perfgate run."
-            fi
-          else
-            echo "No successful main Perfgate artifact found yet."
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful Perfgate run on main. Run the Perfgate workflow on main first."
+            exit 1
           fi
 
+          if ! gh run download "$run_id" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name perfgate-main \
+            --dir .perfgate/reference; then
+            echo "::error::Could not download the Perfgate baseline. Run the Perfgate workflow on main to refresh it."
+            exit 1
+          fi
+
+          reference_json="$(find .perfgate/reference -path '*/runs/*/run.json' -type f -print -quit)"
+          if [ -z "$reference_json" ]; then
+            echo "::error::The downloaded Perfgate baseline contains no run.json."
+            exit 1
+          fi
+          echo "PERFGATE_REFERENCE=$(dirname "$reference_json")" >> "$GITHUB_ENV"
+
       - name: Run Perfgate
+        id: capture
         run: |
-          bundle exec perfgate run \
-            --output .perfgate/current \
-            --compare "$PERFGATE_REFERENCE" \
-            --format markdown
+          args=(--output .perfgate/current --format markdown)
+          if [ -n "${PERFGATE_REFERENCE:-}" ]; then
+            args+=(--compare "$PERFGATE_REFERENCE")
+          fi
+          bundle exec perfgate run "${args[@]}"
 
       - name: Validate evidence bundle
-        if: always()
+        if: ${{ !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure') }}
         run: bundle exec ruby script/validate_perfgate_bundle .perfgate/current
 
       - name: Publish summary
         if: always()
         run: |
+          if [ "${{ steps.rspec.outcome }}" = "success" ]; then
+            echo "RSpec passed." >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -f .perfgate/current/summary.md ]; then
             cat .perfgate/current/summary.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.reference.outcome }}" = "failure" ]; then
+            echo "## Perfgate" >> "$GITHUB_STEP_SUMMARY"
+            echo "The baseline could not be loaded. Run the Perfgate workflow on main and rerun this check." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Perfgate" >> "$GITHUB_STEP_SUMMARY"
             echo "No Perfgate summary was generated." >> "$GITHUB_STEP_SUMMARY"
@@ -123,6 +129,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: perfgate-main
+          path: .perfgate/current
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Upload pull-request Perfgate artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: perfgate-candidate
           path: .perfgate/current
           include-hidden-files: true
           retention-days: 14

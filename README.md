@@ -38,7 +38,7 @@ not report FAIL evidence.
 
 ## Setup
 
-**Requirements:** Ruby 3.3+, Docker (for PostgreSQL via docker-compose).
+**Requirements:** Ruby 3.3.4 and Docker (for PostgreSQL via Docker Compose).
 
 ```bash
 git clone https://github.com/a11ejandro/perfgate-micropost.git
@@ -181,12 +181,12 @@ To make the demo publicly accessible:
 5. Open demo PRs from the `regression/*` branches. Public visitors can inspect
    the PR checks, job logs, and Markdown job summaries without cloning the app.
 
-The workflow uses the GitHub CLI (`gh run list` / `gh run download`) to fetch the
-latest successful `main` run's `perfgate-main` artifact. The very first PR run may
-have no baseline artifact yet; in that case `perfgate run --compare` reports a
-missing baseline warning instead of crashing. GitHub Actions artifacts expire, so
-the README links to workflow runs and PRs as the durable public demonstration,
-not to artifact download URLs.
+Each PR run downloads the latest successful `main` run's `perfgate-main`
+artifact and uploads its comparison as `perfgate-candidate`. If the baseline
+is missing, expired, or older than Perfgate's seven-day comparison limit,
+refresh it with **Actions → Perfgate → Run workflow**, select `main`, and
+rerun the PR check. Under advisory policy, Perfgate can report evidence FAIL
+while the GitHub check stays green. Both results appear in the run summary.
 
 Rails secret keys, including `config/master.key`, are ignored. The previously
 tracked development key has also been removed from local Git history; replacement
